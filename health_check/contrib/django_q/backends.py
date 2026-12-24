@@ -19,8 +19,19 @@ class _DjangoQBaseHealthCheck(BaseHealthCheckBackend):
     critical_service = True
     local_only = False
 
+    def __init__(self, cluster_name=None):
+        super().__init__()
+        self.cluster_name = cluster_name
+
+    def identifier(self):
+        # one for each cluster, so that a subset can have a check for each queue
+        if self.cluster_name:
+            return f"{super().identifier()}: {self.cluster_name}"
+        return super().identifier()
+
     def _resolve_cluster_name(self):
-        return get_setting("DJANGO_Q_CLUSTER_NAME", default_value=Conf.CLUSTER_NAME)
+        """Return the name of the only cluster to look at, or ``None`` for all of them."""
+        return self.cluster_name or get_setting("DJANGO_Q_CLUSTER_NAME")
 
     def _resolve_unhealthy_statuses(self):
         statuses = get_setting("DJANGO_Q_UNHEALTHY_STATUSES", default_value=_DEFAULT_UNHEALTHY_STATUSES)
@@ -30,7 +41,8 @@ class _DjangoQBaseHealthCheck(BaseHealthCheckBackend):
         return Stat.get_all()
 
     def check_status(self):
-        cluster_name = self._resolve_cluster_name()
+        only_cluster = self._resolve_cluster_name()
+        cluster_name = only_cluster or Conf.CLUSTER_NAME
         unhealthy_statuses = self._resolve_unhealthy_statuses()
 
         try:
@@ -41,6 +53,10 @@ class _DjangoQBaseHealthCheck(BaseHealthCheckBackend):
                 exc,
             )
             return
+
+        if only_cluster:
+            # A stat saved by django-q2-full-of-juice 0.6.0 or earlier has no name: it may be of this cluster.
+            stats = [stat for stat in stats if getattr(stat, "cluster_name", None) in (None, only_cluster)]
 
         if self.local_only:
             current_host = socket.gethostname()
@@ -65,13 +81,13 @@ class _DjangoQBaseHealthCheck(BaseHealthCheckBackend):
             )
             return
 
-        statuses = [getattr(stat, "status", None) for stat in stats]
-        if any(status not in unhealthy_statuses for status in statuses):
+        if any(getattr(stat, "status", None) not in unhealthy_statuses for stat in stats):
             return
 
-        for status in statuses:
+        for stat in stats:
+            name = getattr(stat, "cluster_name", None) or cluster_name
             self.add_error(
-                ServiceUnavailable(f"Django-Q cluster {cluster_name} reported unhealthy status {status!r}"),
+                ServiceUnavailable(f"Django-Q cluster {name} reported unhealthy status {stat.status!r}"),
             )
 
 
@@ -80,10 +96,14 @@ class DjangoQClusterHealthCheck(_DjangoQBaseHealthCheck):
     Fleet-level Django-Q heartbeat check.
 
     Passes when at least one Django-Q sentinel has published a recent
-    heartbeat with a healthy status, no matter which queue it works on: a
-    `Stat` does not have the name of its cluster. One that is stopping, or
-    that stopped and has not expired yet, only fails the check when there is
-    no healthy one. Suitable for the `integrations` subset on the web tier.
+    heartbeat with a healthy status. One that is stopping, or that stopped
+    and has not expired yet, only fails the check when there is no healthy
+    one. Suitable for the `integrations` subset on the web tier.
+
+    Looks at the clusters of all queues, unless `cluster_name` or
+    `HEALTH_CHECK["DJANGO_Q_CLUSTER_NAME"]` has the name of one. That needs
+    `django-q2-full-of-juice` 0.7.0: the clusters of earlier versions do not
+    tell their name, so they always count.
     """
 
     local_only = False
