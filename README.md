@@ -249,7 +249,7 @@ HEALTH_CHECK = {
     "SUBSETS": {
         "integrations": [
             ("health_check.contrib.django_q.backends.DjangoQClusterHealthCheck", {"cluster_name": "myproject"}),
-            ("health_check.contrib.django_q.backends.DjangoQClusterHealthCheck", {"cluster_name": "long"}),
+            ("health_check.contrib.django_q.backends.DjangoQClusterHealthCheck", {"cluster_name": "notifications"}),
         ],
     },
 }

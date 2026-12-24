@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.4.0] - Unreleased
 
 ### Added
-- `cluster_name` argument in `DjangoQClusterHealthCheck` and `DjangoQLocalHealthCheck`, to look only at the cluster with that name, which is also the name of its queue. A project with multiple queues can list the check once for each one: `("health_check.contrib.django_q.backends.DjangoQClusterHealthCheck", {"cluster_name": "long"})`. Without it the check still looks at the clusters of all queues. It needs `django-q2-full-of-juice` 0.7.0 or later: the workers of earlier versions don't tell their name, so they count for every check.
+- `cluster_name` argument in `DjangoQClusterHealthCheck` and `DjangoQLocalHealthCheck`, to look only at the cluster with that name, which is also the name of its queue. A project with multiple queues can list the check once for each one: `("health_check.contrib.django_q.backends.DjangoQClusterHealthCheck", {"cluster_name": "notifications"})`. Without it the check still looks at the clusters of all queues. It needs `django-q2-full-of-juice` 0.7.0 or later: the workers of earlier versions don't tell their name, so they count for every check.
 
 ### Changed
 - **Breaking:** `HEALTH_CHECK["DJANGO_Q_CLUSTER_NAME"]` now selects the cluster to look at, for the checks without a `cluster_name`. It only changed the name in the error messages. If you set it to something that is not the name of a cluster, remove it, or the check fails.
