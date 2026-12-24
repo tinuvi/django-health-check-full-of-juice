@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.3.0] - Unreleased
+## [0.3.0] - 2026-12-24
 
 ### Changed
 - `DjangoQClusterHealthCheck` and `DjangoQLocalHealthCheck` now pass when at least one cluster is healthy, as documented. They used to report an error for each cluster in `Stopping` or `Stopped` even with a healthy one next to it, so a normal deploy failed the check until the status of the old cluster expired: about 11 seconds with `django-q2-full-of-juice` 0.5.0 or later. When no cluster is healthy there is still one error for each.
