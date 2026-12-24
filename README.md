@@ -141,7 +141,7 @@ HEALTH_CHECK = {
 
 Keep `readiness` to backends the app literally cannot function without — failing it pulls every pod out of the load balancer at once, so a non-critical hiccup (e.g. Redis) shouldn't be in there or you've turned a degraded-performance event into a full outage. `CacheBackend` lives in `integrations` only, on the assumption that sessions are stored in the database (Django's default, `django.contrib.sessions.backends.db`). If your project sets `SESSION_ENGINE = "django.contrib.sessions.backends.cache"` (or `cached_db`), users can't authenticate without the cache — move `CacheBackend` back into `readiness` for that project.
 
-If your project uses Django-Q instead of (or alongside) Celery, swap in or add `health_check.contrib.django_q.backends.DjangoQClusterHealthCheck` to `integrations`. It reads the heartbeat the Django-Q sentinel publishes to its broker on every cycle, so the web tier can fail synthetic monitoring when the worker fleet stops broadcasting.
+If your project uses Django-Q instead of (or alongside) Celery, swap in or add `health_check.contrib.django_q.backends.DjangoQClusterHealthCheck` to `integrations`. It reads the status that the Django-Q sentinel saves on every cycle and passes while at least one cluster is healthy, so the web tier can fail synthetic monitoring when the whole worker fleet stops, but not when a deploy replaces one cluster with another.
 
 That gives you:
 
@@ -199,10 +199,35 @@ livenessProbe:
 
 #### Django-Q workers
 
-Django-Q's sentinel publishes a `Stat` snapshot to the broker every cycle (TTL ≈ 3 s) — so the entry vanishes within seconds when the sentinel wedges or dies. Two backends sit on top of that signal:
+Only [`django-q2-full-of-juice`](https://github.com/tinuvi/django-q2-full-of-juice) is supported.
 
-- `health_check.contrib.django_q.backends.DjangoQLocalHealthCheck` — passes only if a stat keyed to the current host is fresh. Use this for the worker pod's `livenessProbe`.
-- `health_check.contrib.django_q.backends.DjangoQClusterHealthCheck` — passes if any stat for the configured cluster name is fresh. Use this in the web tier's `integrations` subset.
+For the probes of the worker pod, prefer its [`heartbeat_file`](https://tinuvi.github.io/django-q2-full-of-juice/cluster/#health_checks) setting (since `0.5.0`) over the management command. The sentinel updates the date of that file on every cycle, so a probe only needs a shell: it neither loads Django nor reads the cache.
+
+```python
+Q_CLUSTER = {
+    "name": "myproject",
+    "heartbeat_file": "/tmp/qcluster.heartbeat",
+}
+```
+
+```yaml
+startupProbe:
+  exec:
+    command: ["sh", "-c", 'test -n "$(find /tmp/qcluster.heartbeat -mmin -1)"']
+  periodSeconds: 5
+  failureThreshold: 24
+livenessProbe:
+  exec:
+    command: ["sh", "-c", 'test -n "$(find /tmp/qcluster.heartbeat -mmin -1)"']
+  periodSeconds: 30
+```
+
+The file doesn't exist until the cluster is up, so the startup probe has to cover the whole boot.
+
+Two backends read the `Stat` snapshot that the sentinel also saves on every cycle, in the Django cache. When the sentinel wedges or dies, its last one expires after 10 seconds plus two `guard_cycle` (11 seconds by default):
+
+- `health_check.contrib.django_q.backends.DjangoQClusterHealthCheck` — passes if at least one cluster has a fresh stat with a healthy status. An old cluster that is stopping, or that stopped and hasn't expired yet, doesn't fail it. Use this in the web tier's `integrations` subset.
+- `health_check.contrib.django_q.backends.DjangoQLocalHealthCheck` — the same, but only looks at the clusters of the current host. Use this for the worker pod's `livenessProbe` when `heartbeat_file` is not an option:
 
 ```python
 HEALTH_CHECK = {
@@ -213,9 +238,11 @@ HEALTH_CHECK = {
 }
 ```
 
-Tradeoff: this probe touches the Django-Q broker. With the ORM broker, a database outage will fail liveness — acceptable, since the worker can't process anything without it. With the Redis broker, a Redis outage will trigger a worker-restart storm; weigh that before adopting this for Redis-backed setups.
+Tradeoff: both backends need a cache that the web tier and the workers share, so the local memory backend doesn't work. As a `livenessProbe`, `DjangoQLocalHealthCheck` also turns an outage of that cache into a restart of every worker.
 
-By default the cluster name comes from `Q_CLUSTER["name"]` and the unhealthy status set is `{"Stopping", "Stopped"}`. Override with `HEALTH_CHECK["DJANGO_Q_CLUSTER_NAME"]` and `HEALTH_CHECK["DJANGO_Q_UNHEALTHY_STATUSES"]`.
+The unhealthy status set is `{"Stopping", "Stopped"}` by default. Override it with `HEALTH_CHECK["DJANGO_Q_UNHEALTHY_STATUSES"]`.
+
+`HEALTH_CHECK["DJANGO_Q_CLUSTER_NAME"]` (default: the name of the cluster in `Q_CLUSTER`) only changes the name shown in the error messages. A `Stat` doesn't say which queue its cluster works on, so in a project with [multiple queues](https://tinuvi.github.io/django-q2-full-of-juice/cluster/#multiple-queues) the check passes while any of the clusters is healthy.
 
 #### Celery workers
 
