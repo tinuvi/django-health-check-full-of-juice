@@ -18,10 +18,13 @@ class _DjangoQBaseHealthCheck(BaseHealthCheckBackend):
 
     critical_service = True
     local_only = False
+    cluster_name = None
 
     def __init__(self, cluster_name=None):
         super().__init__()
-        self.cluster_name = cluster_name
+        # a subclass may have set its own
+        if cluster_name is not None:
+            self.cluster_name = cluster_name
 
     def identifier(self):
         # one for each cluster, so that a subset can have a check for each queue

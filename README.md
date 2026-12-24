@@ -242,7 +242,7 @@ Tradeoff: both backends need a cache that the web tier and the workers share, so
 
 The unhealthy status set is `{"Stopping", "Stopped"}` by default. Override it with `HEALTH_CHECK["DJANGO_Q_UNHEALTHY_STATUSES"]`.
 
-By default both backends look at the clusters of all queues, so with [multiple queues](https://tinuvi.github.io/django-q2-full-of-juice/cluster/#multiple-queues) the check passes while any of them is healthy. To check each queue, list the backend once for each one with its `cluster_name`, which needs `django-q2-full-of-juice` 0.7.0 or later:
+By default both backends look at the clusters of all queues, so with [multiple queues](https://tinuvi.github.io/django-q2-full-of-juice/cluster/#multiple-queues) the check passes while any of them is healthy. To check each queue, list `DjangoQClusterHealthCheck` once for each one with its `cluster_name`, which needs `django-q2-full-of-juice` 0.7.0 or later:
 
 ```python
 HEALTH_CHECK = {
@@ -256,6 +256,8 @@ HEALTH_CHECK = {
 ```
 
 `HEALTH_CHECK["DJANGO_Q_CLUSTER_NAME"]` does the same for the checks without a `cluster_name`. A worker on 0.6.0 or earlier doesn't tell its name, so it counts for every check until you update it.
+
+`DjangoQLocalHealthCheck` only sees the clusters of its own host, so with the name of a queue that runs somewhere else it always fails. In a worker pod, give it the name of the queue of that pod, or none. The same goes for a `DJANGO_Q_CLUSTER_NAME` in settings that the workers of several queues share.
 
 #### Celery workers
 

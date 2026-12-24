@@ -218,6 +218,36 @@ class TestDjangoQClusterHealthCheck(SimpleTestCase):
 
                 self.assertEqual(check.errors, [])
 
+    def test_a_stopped_stat_without_a_name_fails_the_named_cluster(self):
+        without_name = _stat(cluster_name=None, status="Stopped")
+        without_attribute = SimpleNamespace(host="local-host", status="Stopped")
+        for stat in (without_name, without_attribute):
+            with self.subTest(stat=stat), patch(self.STAT_GET_ALL, return_value=[stat]):
+                check = DjangoQClusterHealthCheck(cluster_name="notifications")
+                check.check_status()
+
+                self.assertEqual(len(check.errors), 1)
+                self.assertIn("cluster notifications reported", check.errors[0].message)
+
+    def test_cluster_name_has_to_match_in_full(self):
+        check = DjangoQClusterHealthCheck(cluster_name="notifications")
+        with patch(self.STAT_GET_ALL, return_value=[_stat(cluster_name="notifications-bulk")]):
+            check.check_status()
+
+        self.assertEqual(len(check.errors), 1)
+
+    def test_a_subclass_can_set_the_cluster_name(self):
+        class NotificationsHealthCheck(DjangoQClusterHealthCheck):
+            cluster_name = "notifications"
+
+        check = NotificationsHealthCheck()
+        with patch(self.STAT_GET_ALL, return_value=[_stat(cluster_name="test-cluster")]):
+            check.check_status()
+
+        self.assertEqual(len(check.errors), 1)
+        self.assertIn("cluster notifications", check.errors[0].message)
+        self.assertEqual(DjangoQClusterHealthCheck(cluster_name="reports").cluster_name, "reports")
+
     def test_unhealthy_error_has_the_name_of_each_cluster(self):
         check = DjangoQClusterHealthCheck()
         stats = [_stat(cluster_name="notifications", status="Stopped"), _stat(cluster_name=None, status="Stopping")]
@@ -230,6 +260,8 @@ class TestDjangoQClusterHealthCheck(SimpleTestCase):
 
     def test_identifier_without_a_cluster_name(self):
         self.assertEqual(DjangoQClusterHealthCheck().identifier(), "DjangoQClusterHealthCheck")
+        with self.settings(HEALTH_CHECK={"DJANGO_Q_CLUSTER_NAME": "notifications"}):
+            self.assertEqual(DjangoQClusterHealthCheck().identifier(), "DjangoQClusterHealthCheck")
 
     def test_a_subset_can_have_one_check_for_each_queue(self):
         path = "health_check.contrib.django_q.backends.DjangoQClusterHealthCheck"
@@ -290,6 +322,16 @@ class TestDjangoQLocalHealthCheck(SimpleTestCase):
 
         self.assertEqual(len(check.errors), 1)
         self.assertIn("cluster notifications on host me", check.errors[0].message)
+
+    def test_a_local_stat_without_a_name_counts_for_the_named_cluster(self):
+        check = DjangoQLocalHealthCheck(cluster_name="notifications")
+        with (
+            patch(self.GETHOSTNAME, return_value="me"),
+            patch(self.STAT_GET_ALL, return_value=[_stat(host="me", cluster_name=None)]),
+        ):
+            check.check_status()
+
+        self.assertEqual(check.errors, [])
 
     def test_remote_unhealthy_stats_do_not_affect_local_check(self):
         check = DjangoQLocalHealthCheck()
