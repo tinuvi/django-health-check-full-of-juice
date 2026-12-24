@@ -19,7 +19,7 @@ Or, with Poetry:
 poetry add django-health-check-full-of-juice
 ```
 
-Requires Python ≥ 3.12 and Django ≥ 5.2.11.
+Requires Python ≥ 3.14 and Django ≥ 5.2.11 (5.2 and 6.x).
 
 ## Quick start
 
