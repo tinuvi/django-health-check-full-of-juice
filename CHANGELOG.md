@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-24
+
+### Added
+- `cluster_name` argument in `DjangoQClusterHealthCheck` and `DjangoQLocalHealthCheck`, to look only at the cluster with that name, which is also the name of its queue. A project with multiple queues can list the check once for each one: `("health_check.contrib.django_q.backends.DjangoQClusterHealthCheck", {"cluster_name": "notifications"})`. Without it the check still looks at the clusters of all queues. It needs `django-q2-full-of-juice` 0.7.0 or later: the workers of earlier versions don't tell their name, so they count for every check.
+
+### Changed
+- **Breaking:** `HEALTH_CHECK["DJANGO_Q_CLUSTER_NAME"]` now selects the cluster to look at, for the checks without a `cluster_name`. It only changed the name in the error messages. Remove it if it is not the name of a cluster, or if workers of other queues share these settings and use `DjangoQLocalHealthCheck`: the check fails on them.
+- The error of an unhealthy cluster has the name of that cluster, instead of the one of the default cluster.
+
 ## [0.3.0] - 2026-12-24
 
 ### Changed

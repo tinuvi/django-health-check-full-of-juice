@@ -390,14 +390,14 @@ tests = ["tox"]
 
 [[package]]
 name = "django-q2-full-of-juice"
-version = "0.6.0"
+version = "0.7.0"
 description = "A multiprocessing distributed task queue for Django"
 optional = false
 python-versions = "<4,>=3.12"
 groups = ["dev"]
 files = [
-    {file = "django_q2_full_of_juice-0.6.0-py3-none-any.whl", hash = "sha256:6db0f269c1a3a8de1845990970f9c5aece108ca3960e2ad31dfecfe23ff0724d"},
-    {file = "django_q2_full_of_juice-0.6.0.tar.gz", hash = "sha256:32c6bb633837f6c98fa4f897792729606f05ebc65188972462a946cedc9cb4d1"},
+    {file = "django_q2_full_of_juice-0.7.0-py3-none-any.whl", hash = "sha256:345f5dbf23e844f0e319f06e895dea4a205c361a6ac819d163805b27dc48898c"},
+    {file = "django_q2_full_of_juice-0.7.0.tar.gz", hash = "sha256:95221b1895890f905cbd6a83631dd0b08dd59f2f507f7efe8db9d56c5dda3530"},
 ]
 
 [package.dependencies]
@@ -1806,4 +1806,4 @@ files = [
 [metadata]
 lock-version = "2.1"
 python-versions = "^3.12"
-content-hash = "46e664487e1797a6e44faea8d75ece0cbc481789b994db55a48739faeb04bf56"
+content-hash = "e837ff0d58e7f13ce8ac8b0c5b2b2430a2b165441b820033a71cf138b0b5d3cc"
