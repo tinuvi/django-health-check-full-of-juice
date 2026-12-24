@@ -75,7 +75,12 @@ class TestDjangoQClusterHealthCheck(SimpleTestCase):
         self.assertEqual(len(check.errors), 1)
         self.assertIn("'stopping'", check.errors[0].message.lower())
 
-    def test_reports_one_error_per_unhealthy_stat(self):
+    def test_passes_when_at_least_one_stat_is_healthy(self):
+        """
+        A deploy leaves the status of the old cluster behind until it expires.
+
+        It must not fail the check while another cluster is healthy.
+        """
         check = DjangoQClusterHealthCheck()
         stats = [
             _stat(host="host-a", status="Stopped"),
@@ -85,7 +90,17 @@ class TestDjangoQClusterHealthCheck(SimpleTestCase):
         with patch(self.STAT_GET_ALL, return_value=stats):
             check.check_status()
 
+        self.assertEqual(check.errors, [])
+
+    def test_reports_one_error_per_stat_when_all_are_unhealthy(self):
+        check = DjangoQClusterHealthCheck()
+        stats = [_stat(host="host-a", status="Stopped"), _stat(host="host-b", status="Stopping")]
+        with patch(self.STAT_GET_ALL, return_value=stats):
+            check.check_status()
+
         self.assertEqual(len(check.errors), 2)
+        self.assertIn("'stopped'", check.errors[0].message.lower())
+        self.assertIn("'stopping'", check.errors[1].message.lower())
 
     def test_unhealthy_status_set_is_overridable(self):
         check = DjangoQClusterHealthCheck()
@@ -148,6 +163,14 @@ class TestDjangoQLocalHealthCheck(SimpleTestCase):
 
         self.assertEqual(len(check.errors), 1)
         self.assertIn("'stopped'", check.errors[0].message.lower())
+
+    def test_passes_when_a_healthy_cluster_replaced_a_stopped_one_on_the_same_host(self):
+        check = DjangoQLocalHealthCheck()
+        stats = [_stat(host="me", status="Stopped"), _stat(host="me", status="Idle")]
+        with patch(self.GETHOSTNAME, return_value="me"), patch(self.STAT_GET_ALL, return_value=stats):
+            check.check_status()
+
+        self.assertEqual(check.errors, [])
 
     def test_remote_unhealthy_stats_do_not_affect_local_check(self):
         check = DjangoQLocalHealthCheck()

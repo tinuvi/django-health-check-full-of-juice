@@ -65,21 +65,25 @@ class _DjangoQBaseHealthCheck(BaseHealthCheckBackend):
             )
             return
 
-        for stat in stats:
-            status = getattr(stat, "status", None)
-            if status in unhealthy_statuses:
-                self.add_error(
-                    ServiceUnavailable(f"Django-Q cluster {cluster_name} reported unhealthy status {status!r}"),
-                )
+        statuses = [getattr(stat, "status", None) for stat in stats]
+        if any(status not in unhealthy_statuses for status in statuses):
+            return
+
+        for status in statuses:
+            self.add_error(
+                ServiceUnavailable(f"Django-Q cluster {cluster_name} reported unhealthy status {status!r}"),
+            )
 
 
 class DjangoQClusterHealthCheck(_DjangoQBaseHealthCheck):
     """
     Fleet-level Django-Q heartbeat check.
 
-    Passes when at least one Django-Q sentinel for the configured cluster
-    name has published a recent heartbeat with a healthy status. Suitable
-    for the `integrations` subset on the web tier.
+    Passes when at least one Django-Q sentinel has published a recent
+    heartbeat with a healthy status, no matter which queue it works on: a
+    `Stat` does not have the name of its cluster. One that is stopping, or
+    that stopped and has not expired yet, only fails the check when there is
+    no healthy one. Suitable for the `integrations` subset on the web tier.
     """
 
     local_only = False
@@ -89,10 +93,14 @@ class DjangoQLocalHealthCheck(_DjangoQBaseHealthCheck):
     """
     Pod-local Django-Q heartbeat check.
 
-    Same as :class:`DjangoQClusterHealthCheck` but additionally requires a
-    fresh heartbeat from the current host. Suitable for the `liveness`
-    subset on a Django-Q worker pod: the broker TTL of 3 seconds means a
-    wedged or dead sentinel disappears within ~3 seconds.
+    Same as :class:`DjangoQClusterHealthCheck` but only looks at heartbeats
+    from the current host. A wedged or dead sentinel disappears when its last
+    heartbeat expires: after 10 seconds plus two `guard_cycle`, 11 seconds by
+    default.
+
+    For the liveness probe of a worker pod, prefer the `heartbeat_file` setting
+    of `django-q2-full-of-juice`, which does not need to load Django:
+    https://tinuvi.github.io/django-q2-full-of-juice/cluster/#health_checks
     """
 
     local_only = True

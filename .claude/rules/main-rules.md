@@ -2,6 +2,10 @@
 
 Imperative guidance for working on `django-health-check-full-of-juice`. Follow these end-to-end on every change.
 
+## Principles
+
+- Support only [`django-q2-full-of-juice`](https://github.com/tinuvi/django-q2-full-of-juice).
+
 ## Code style
 
 - Write a test for every implementation change. No exception for "trivial" fixes.

@@ -37,7 +37,7 @@ redis = "*"
 django-storages = "*"
 boto3 = "*"
 psutil = "*"
-django-q2 = "~=1.9"
+django-q2-full-of-juice = "~=0.6"
 unittest-xml-reporting = "~=4.0"
 
 [tool.ruff]
